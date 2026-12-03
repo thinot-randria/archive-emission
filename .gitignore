@@ -1,0 +1,84 @@
+# ==================================================
+# SECRETS ET VARIABLES D'ENVIRONNEMENT
+# ==================================================
+.env
+.env.*
+!.env.example
+
+# ==================================================
+# PYTHON / DJANGO
+# ==================================================
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ==================================================
+# DONNEES LOCALES ET ARCHIVES AUDIOVISUELLES
+# ==================================================
+data/
+media/
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.mp3
+*.wav
+
+# Sauvegardes de bases de données
+*.sqlite3
+*.db
+*.dump
+*.backup
+
+# ==================================================
+# FRONTEND / NODE / VITE
+# ==================================================
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Sauvegardes locales du frontend
+backup_recherche/
+
+# ==================================================
+# JOURNAUX ET ANCIEN WORKER
+# ==================================================
+logs/
+*.log
+start_worker.bat
+
+# ==================================================
+# EDITEURS ET SYSTEME
+# ==================================================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ==================================================
+# EDITEURS ET SYSTEME
+# ==================================================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Anciennes sauvegardes frontend
+frontend/src/components/resumes/*backup*.tsx
+
+# Ancienne page Résumés IA
+frontend/src/components/resumes/ResumesPage.tsx
+frontend/src/components/resumes/ResumesPage.css
+
+# Ancien worker permanent
+backend/etapes/management/commands/worker.py
