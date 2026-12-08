@@ -1,20 +1,32 @@
 
-import { useEffect, useState, type FormEvent } from "react"
 import {
-  Archive,
-  Video,
-  AudioLines,
-  BrainCircuit,
-  Search,
-  UserRound,
-  LockKeyhole,
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react"
+import {
+  ArrowRight,
+  Calendar,
+  CircleCheck,
+  Clapperboard,
+  Clock,
   Eye,
   EyeOff,
-  ArrowRight,
-  ShieldCheck,
-  LogOut,
+  Captions,
+  Hourglass,
   LayoutDashboard,
+  LoaderCircle,
+  LockKeyhole,
+  LogOut,
+  Menu,
+  Play,
+  Search,
+  TriangleAlert,
+  UserRound,
   Users,
+  Video,
 } from "lucide-react"
 
 import EmissionsPage from "./components/emissions/EmissionsPage"
@@ -23,13 +35,93 @@ import RecherchePage, {
 } from "./components/recherche/RecherchePage"
 import AssistantFlottant from "./components/resumes/AssistantFlottant"
 import GestionUtilisateursPage from "./components/administration/GestionUtilisateursPage"
+import NotificationsAdmin from "./components/administration/NotificationsAdmin"
+
+import logoOrtm from "./assets/logo-ortm.png"
 
 import "./App.css"
 
 const API_URL = "http://localhost:8000/api/auth"
 const EMISSIONS_API_URL = "http://localhost:8000/api/emissions/"
+const MEDIA_BASE_URL = "http://localhost:8000"
 const TRANSCRIPTIONS_STATS_API_URL =
   "http://localhost:8000/api/transcriptions/stats/"
+
+const SIDEBAR_STORAGE_KEY = "archive-emission-sidebar-reduit"
+
+interface EmissionRecente {
+  id: string
+  titre: string
+  categorie?: string
+  date_diffusion: string | null
+  date_creation: string
+  url_miniature: string | null
+  statut: string
+  validation_admin: string
+  tache_transcription: { statut: string } | null
+}
+
+function mediaUrl(url: string | null | undefined) {
+  if (!url) return ""
+  if (/^https?:\/\//i.test(url)) return url
+
+  return `${MEDIA_BASE_URL}${url.startsWith("/") ? "" : "/"}${url}`
+}
+
+function formaterDate(valeur: string | null | undefined) {
+  if (!valeur) return "—"
+
+  const date = new Date(valeur)
+  if (Number.isNaN(date.getTime())) return "—"
+
+  return date.toLocaleDateString("fr-FR")
+}
+
+function estPetitEcran() {
+  return window.matchMedia("(max-width: 1023px)").matches
+}
+
+function statutEmission(emission: EmissionRecente): {
+  label: string
+  classe: string
+  icone: ReactNode
+} {
+  if (emission.validation_admin !== "validee") {
+    return {
+      label: "En attente de validation",
+      classe: "pending",
+      icone: <Clock size={15} />,
+    }
+  }
+
+  switch (emission.tache_transcription?.statut || emission.statut) {
+    case "terminee":
+      return {
+        label: "Traitée",
+        classe: "completed",
+        icone: <CircleCheck size={15} />,
+      }
+    case "en_cours":
+    case "en_traitement":
+      return {
+        label: "En cours",
+        classe: "processing",
+        icone: <LoaderCircle size={15} className="spin" />,
+      }
+    case "erreur":
+      return {
+        label: "Erreur",
+        classe: "failed",
+        icone: <TriangleAlert size={15} />,
+      }
+    default:
+      return {
+        label: "En attente",
+        classe: "pending",
+        icone: <Clock size={15} />,
+      }
+  }
+}
 
 type ActivePage =
   | "dashboard"
@@ -97,6 +189,79 @@ function App() {
     useState<ResultatRechercheTranscription | null>(null)
 
   // ============================================================
+  // RECHERCHE DEPUIS L'ENTETE
+  // ============================================================
+
+  const [rechercheEntete, setRechercheEntete] = useState("")
+  const [requeteRecherche, setRequeteRecherche] = useState("")
+  const [rechercheCle, setRechercheCle] = useState(0)
+
+  // ============================================================
+  // TABLEAU DE BORD
+  // ============================================================
+
+  const [nombreUtilisateurs, setNombreUtilisateurs] = useState(0)
+  const [nombreEnAttente, setNombreEnAttente] = useState(0)
+  const [erreurStats, setErreurStats] = useState("")
+  const [emissionsRecentes, setEmissionsRecentes] = useState<
+    EmissionRecente[]
+  >([])
+  const [chargementStats, setChargementStats] = useState(true)
+  const [emissionAouvrirId, setEmissionAouvrirId] = useState<string | null>(
+    null
+  )
+
+  // ============================================================
+  // SIDEBAR (HAMBURGER)
+  // ============================================================
+
+  const [sidebarReduit, setSidebarReduit] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1"
+    } catch {
+      return false
+    }
+  })
+  const [menuMobileOuvert, setMenuMobileOuvert] = useState(false)
+
+  const basculerMenu = useCallback(() => {
+    if (estPetitEcran()) {
+      setMenuMobileOuvert((ouvert) => !ouvert)
+      return
+    }
+
+    setSidebarReduit((reduit) => {
+      const suivant = !reduit
+
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, suivant ? "1" : "0")
+      } catch {
+        // stockage indisponible : l'état reste en mémoire
+      }
+
+      return suivant
+    })
+  }, [])
+
+  useEffect(() => {
+    function surTouche(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuMobileOuvert(false)
+    }
+
+    function surRedimension() {
+      if (!estPetitEcran()) setMenuMobileOuvert(false)
+    }
+
+    window.addEventListener("keydown", surTouche)
+    window.addEventListener("resize", surRedimension)
+
+    return () => {
+      window.removeEventListener("keydown", surTouche)
+      window.removeEventListener("resize", surRedimension)
+    }
+  }, [])
+
+  // ============================================================
   // VERIFICATION SESSION
   // ============================================================
 
@@ -135,36 +300,83 @@ function App() {
     }
   }
 
+  useEffect(() => {
+    if (
+      isAuthenticated &&
+      activePage === "utilisateurs" &&
+      !(roleUtilisateur === "administrateur" && isSuperuser)
+    ) {
+      setActivePage("dashboard")
+    }
+  }, [isAuthenticated, activePage, roleUtilisateur, isSuperuser])
+
   // ============================================================
   // STATISTIQUES
   // ============================================================
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && activePage === "dashboard") {
       chargerStatistiques()
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, activePage, roleUtilisateur, isSuperuser])
 
   async function chargerStatistiques() {
-    try {
-      const [emissionsResponse, transcriptionsResponse] =
-        await Promise.all([
-          fetch(EMISSIONS_API_URL, {
-            credentials: "include",
-          }),
-          fetch(TRANSCRIPTIONS_STATS_API_URL, {
-            credentials: "include",
-          }),
-        ])
+    setChargementStats(true)
+    setErreurStats("")
 
-      if (emissionsResponse.ok) {
+    try {
+      const administrateur =
+        roleUtilisateur === "administrateur" && isSuperuser
+
+      const [
+        emissionsResponse,
+        transcriptionsResponse,
+        utilisateursResponse,
+      ] = await Promise.all([
+        fetch(EMISSIONS_API_URL, {
+          credentials: "include",
+        }),
+        fetch(TRANSCRIPTIONS_STATS_API_URL, {
+          credentials: "include",
+        }),
+        administrateur
+          ? fetch(`${API_URL}/users/`, {
+              credentials: "include",
+            })
+          : Promise.resolve(null),
+      ])
+
+      if (!emissionsResponse.ok) {
+        setErreurStats(
+          "Les indicateurs du tableau de bord n'ont pas pu être chargés."
+        )
+      } else {
         const emissionsData = await emissionsResponse.json()
 
-        if (Array.isArray(emissionsData)) {
-          setNombreEmissions(emissionsData.length)
-        } else if (Array.isArray(emissionsData.results)) {
-          setNombreEmissions(emissionsData.results.length)
-        }
+        const liste: EmissionRecente[] = Array.isArray(emissionsData)
+          ? emissionsData
+          : Array.isArray(emissionsData.results)
+            ? emissionsData.results
+            : []
+
+        setNombreEmissions(
+          typeof emissionsData?.count === "number"
+            ? emissionsData.count
+            : liste.length
+        )
+        setNombreEnAttente(
+          liste.filter((item) => item.validation_admin !== "validee").length
+        )
+
+        setEmissionsRecentes(
+          [...liste]
+            .sort(
+              (a, b) =>
+                new Date(b.date_creation).getTime() -
+                new Date(a.date_creation).getTime()
+            )
+            .slice(0, 4)
+        )
       }
 
       if (transcriptionsResponse.ok) {
@@ -178,8 +390,25 @@ function App() {
             0
         )
       }
+
+      if (utilisateursResponse && utilisateursResponse.ok) {
+        const utilisateursData = await utilisateursResponse.json()
+
+        const utilisateurs: unknown[] = Array.isArray(utilisateursData)
+          ? utilisateursData
+          : Array.isArray(utilisateursData.results)
+            ? utilisateursData.results
+            : []
+
+        setNombreUtilisateurs(utilisateurs.length)
+      }
     } catch (error) {
       console.error("Erreur de chargement des statistiques :", error)
+      setErreurStats(
+        "Les indicateurs du tableau de bord n'ont pas pu être chargés."
+      )
+    } finally {
+      setChargementStats(false)
     }
   }
 
@@ -299,6 +528,12 @@ function App() {
 
     setNombreEmissions(0)
     setNombreTranscriptions(0)
+    setNombreUtilisateurs(0)
+    setNombreEnAttente(0)
+    setErreurStats("")
+    setEmissionsRecentes([])
+    setEmissionAouvrirId(null)
+    setMenuMobileOuvert(false)
 
     setLoginUsername("")
     setLoginPassword("")
@@ -325,9 +560,11 @@ function App() {
   if (loadingSession) {
     return (
       <div className="app-loading">
-        <div className="app-loading-logo">
-          <Archive size={28} />
-        </div>
+        <img
+          className="app-loading-logo"
+          src={logoOrtm}
+          alt="ORTM"
+        />
 
         <div className="app-loading-spinner" />
 
@@ -343,102 +580,163 @@ function App() {
 
   if (isAuthenticated) {
     // Empêche l'accès à une page interdite par navigation d'état
-    if (
-      activePage === "utilisateurs" &&
-      !peutGererUtilisateurs
-    ) {
-      setActivePage("dashboard")
+    const libelleRole =
+      roleUtilisateur === "administrateur"
+        ? "Administrateur"
+        : roleUtilisateur === "archiviste"
+          ? "Archiviste"
+          : "Utilisateur"
+
+    const classeLayout = [
+      "app-layout",
+      sidebarReduit ? "sidebar-reduit" : "",
+      menuMobileOuvert ? "menu-mobile-ouvert" : "",
+    ]
+      .filter(Boolean)
+      .join(" ")
+
+    function allerA(page: ActivePage) {
+      if (page === "emissions") setPassageAouvrir(null)
+      if (page !== "emissions") setEmissionAouvrirId(null)
+      setActivePage(page)
+      setMenuMobileOuvert(false)
     }
 
+    function ouvrirEmissionDepuisTableau(id: string) {
+      setPassageAouvrir(null)
+      setEmissionAouvrirId(id)
+      setActivePage("emissions")
+      setMenuMobileOuvert(false)
+    }
+
+    function lancerRechercheEntete(e: FormEvent) {
+      e.preventDefault()
+
+      const terme = rechercheEntete.trim()
+      if (!terme) return
+
+      setRequeteRecherche(terme)
+      setRechercheCle((cle) => cle + 1)
+      setActivePage("recherche")
+      setMenuMobileOuvert(false)
+    }
+
+    const liens: {
+      page: ActivePage
+      libelle: string
+      icone: ReactNode
+      visible: boolean
+    }[] = [
+      {
+        page: "dashboard",
+        libelle: "Tableau de bord",
+        icone: <LayoutDashboard size={22} strokeWidth={2.2} />,
+        visible: true,
+      },
+      {
+        page: "emissions",
+        libelle: "Émissions",
+        icone: <Clapperboard size={22} strokeWidth={2.2} />,
+        visible: peutVoirEmissions,
+      },
+      {
+        page: "recherche",
+        libelle: "Recherche",
+        icone: <Search size={22} strokeWidth={2.2} />,
+        visible: peutVoirRecherche,
+      },
+      {
+        page: "utilisateurs",
+        libelle: "Gestion utilisateurs",
+        icone: <Users size={22} strokeWidth={2.2} />,
+        visible: peutGererUtilisateurs,
+      },
+    ]
+
     return (
-      <div className="app-layout">
+      <div className={classeLayout}>
+        {/* FOND ASSOMBRI (MOBILE) */}
+
+        <div
+          className="sidebar-overlay"
+          onClick={() => setMenuMobileOuvert(false)}
+          aria-hidden="true"
+        />
+
         {/* SIDEBAR */}
 
-        <aside className="sidebar">
+        <aside className="sidebar" id="sidebar" aria-label="Navigation principale">
+          <div className="sidebar-top">
+            <button
+              type="button"
+              className="hamburger"
+              onClick={basculerMenu}
+              aria-label="Ouvrir ou fermer le menu"
+              aria-expanded={
+                estPetitEcran() ? menuMobileOuvert : !sidebarReduit
+              }
+              aria-controls="sidebar"
+              title="Menu"
+            >
+              <Menu size={22} />
+            </button>
+          </div>
+
           <div className="sidebar-brand">
-            <div className="sidebar-logo">
-              <Archive size={23} />
-            </div>
+            <img
+              className="sidebar-logo"
+              src={logoOrtm}
+              alt="ORTM"
+            />
 
             <div className="sidebar-brand-text">
-              <h1>ARCHIVE ÉMISSION</h1>
-              <span>ORTM · ANOSY</span>
+              <h1>Archive Émission</h1>
+              <span>ORTM Anosy</span>
             </div>
           </div>
 
           <div className="sidebar-divider" />
 
           <nav className="sidebar-nav">
-            <span className="sidebar-nav-label">
-              MENU PRINCIPAL
-            </span>
-
-            {/* DASHBOARD */}
-
-            <button
-              className={`sidebar-link ${
-                activePage === "dashboard" ? "active" : ""
-              }`}
-              onClick={() => setActivePage("dashboard")}
-            >
-              <LayoutDashboard size={18} />
-              <span>Dashboard</span>
-            </button>
-
-            {/* EMISSIONS */}
-
-            {peutVoirEmissions && (
-              <button
-                className={`sidebar-link ${
-                  activePage === "emissions" ? "active" : ""
-                }`}
-                onClick={() => {
-                  setPassageAouvrir(null)
-                  setActivePage("emissions")
-                }}
-              >
-                <Video size={18} />
-                <span>Émissions</span>
-              </button>
-            )}
-
-            {/* RECHERCHE */}
-
-            {peutVoirRecherche && (
-              <button
-                className={`sidebar-link ${
-                  activePage === "recherche" ? "active" : ""
-                }`}
-                onClick={() => setActivePage("recherche")}
-              >
-                <Search size={18} />
-                <span>Recherche</span>
-              </button>
-            )}
-
-            {/* GESTION UTILISATEURS : ADMIN UNIQUEMENT */}
-
-            {peutGererUtilisateurs && (
-              <button
-                className={`sidebar-link ${
-                  activePage === "utilisateurs" ? "active" : ""
-                }`}
-                onClick={() => setActivePage("utilisateurs")}
-              >
-                <Users size={18} />
-                <span>Gestion utilisateurs</span>
-              </button>
-            )}
+            {liens
+              .filter((lien) => lien.visible)
+              .map((lien) => (
+                <button
+                  key={lien.page}
+                  type="button"
+                  className={`sidebar-link ${
+                    activePage === lien.page ? "active" : ""
+                  }`}
+                  onClick={() => allerA(lien.page)}
+                  title={lien.libelle}
+                  aria-current={
+                    activePage === lien.page ? "page" : undefined
+                  }
+                >
+                  {lien.icone}
+                  <span className="sidebar-label">
+                    {lien.libelle}
+                  </span>
+                </button>
+              ))}
           </nav>
 
-          {/* BAS SIDEBAR */}
-
           <div className="sidebar-bottom">
-            <div className="sidebar-security">
-              <ShieldCheck size={17} />
-              <span>Accès sécurisé ORTM</span>
-            </div>
+            <div className="sidebar-divider" />
+
+            <button
+              type="button"
+              className="sidebar-link logout"
+              onClick={handleLogout}
+              title="Déconnexion"
+            >
+              <LogOut size={22} strokeWidth={2.2} />
+              <span className="sidebar-label">Déconnexion</span>
+            </button>
           </div>
+
+          <span className="sidebar-deco sidebar-deco-rose" />
+          <span className="sidebar-deco sidebar-deco-vert" />
         </aside>
 
         {/* CONTENU PRINCIPAL */}
@@ -447,50 +745,62 @@ function App() {
           {/* HEADER */}
 
           <header className="main-header">
-            <div className="header-page-info">
-              <span className="header-breadcrumb">
-                ARCHIVE ÉMISSION
-              </span>
+            <button
+              type="button"
+              className="hamburger header-menu-btn"
+              onClick={basculerMenu}
+              aria-label="Ouvrir le menu"
+              aria-expanded={menuMobileOuvert}
+              aria-controls="sidebar"
+            >
+              <Menu size={22} />
+            </button>
 
-              <h2>
-                {activePage === "dashboard"
-                  ? "Dashboard"
-                  : activePage === "emissions"
-                    ? "Émissions"
-                    : activePage === "recherche"
-                      ? "Recherche"
-                      : peutGererUtilisateurs
-                        ? "Gestion utilisateurs"
-                        : "Dashboard"}
-              </h2>
-            </div>
+            {activePage !== "dashboard" && (
+              <form
+                className="header-search"
+                onSubmit={lancerRechercheEntete}
+                role="search"
+              >
+                <Search size={19} strokeWidth={2.2} />
 
-            {/* UTILISATEUR CONNECTE */}
+                <input
+                  type="search"
+                  placeholder="Rechercher une émission..."
+                  value={rechercheEntete}
+                  onChange={(e) => setRechercheEntete(e.target.value)}
+                  aria-label="Rechercher dans les archives"
+                />
+              </form>
+            )}
+
+            <div className="header-actions">
+            {peutGererUtilisateurs && (
+              <NotificationsAdmin
+                onOuvrirEmission={ouvrirEmissionDepuisTableau}
+              />
+            )}
 
             <div className="header-user">
               <div className="header-user-avatar">
-                <UserRound size={18} />
+                <UserRound size={19} />
               </div>
 
               <div className="header-user-info">
                 <strong>{username}</strong>
-
-                <span>
-                  {roleUtilisateur === "administrateur"
-                    ? "Administrateur"
-                    : roleUtilisateur === "archiviste"
-                      ? "Archiviste"
-                      : "Utilisateur"}
-                </span>
+                <span>{libelleRole}</span>
               </div>
 
               <button
+                type="button"
                 className="header-logout"
                 onClick={handleLogout}
                 title="Déconnexion"
+                aria-label="Déconnexion"
               >
-                <LogOut size={17} />
+                <LogOut size={18} />
               </button>
+            </div>
             </div>
           </header>
 
@@ -498,105 +808,166 @@ function App() {
 
           {activePage === "dashboard" && (
             <div className="dashboard-content">
-              {/* PRESENTATION */}
-
-              <section className="dashboard-welcome">
-                <div className="dashboard-welcome-icon">
-                  <Archive size={28} />
+              <section className="dashboard-hero">
+                <div>
+                  <h2>Bonjour, {username} !</h2>
+                  <p>Bienvenue sur Archive Émission · ORTM Anosy</p>
                 </div>
 
-                <div className="dashboard-welcome-text">
-                  <span className="dashboard-welcome-label">
-                    PATRIMOINE AUDIOVISUEL
-                  </span>
-
-                  <h2>
-                    La mémoire audiovisuelle de Madagascar.
-                  </h2>
-
-                  <p>
-                    Conservez, transcrivez et retrouvez les
-                    émissions de l'ORTM grâce à l'intelligence
-                    artificielle.
-                  </p>
-                </div>
-
-                <div className="dashboard-welcome-decoration">
-                  <BrainCircuit size={42} />
-                </div>
+                <p className="dashboard-slogan">
+                  La mémoire audiovisuelle
+                  <br />
+                  de Madagascar.
+                </p>
               </section>
 
               {/* STATISTIQUES */}
 
+              {erreurStats && (
+                <p className="dashboard-alert" role="alert">
+                  <TriangleAlert size={16} />
+                  {erreurStats}
+                </p>
+              )}
+
               <section className="dashboard-stats">
                 <div className="dashboard-stat-card">
-                  <div className="dashboard-stat-icon emissions">
-                    <Video size={21} />
+                  <div className="dashboard-stat-icon rouge">
+                    <Clapperboard size={28} strokeWidth={2.2} />
                   </div>
 
                   <div className="dashboard-stat-info">
-                    <span>Émissions archivées</span>
-                    <strong>{nombreEmissions}</strong>
-
-                    <small>
-                      <Archive size={13} />
-                      Patrimoine audiovisuel
-                    </small>
+                    <strong>{nombreEmissions.toLocaleString("fr-FR")}</strong>
+                    <span>Émissions</span>
                   </div>
                 </div>
+
+                {peutGererUtilisateurs && (
+                  <div className="dashboard-stat-card">
+                    <div className="dashboard-stat-icon vert">
+                      <Users size={28} strokeWidth={2.2} />
+                    </div>
+
+                    <div className="dashboard-stat-info">
+                      <strong>{nombreUtilisateurs.toLocaleString("fr-FR")}</strong>
+                      <span>Utilisateurs</span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="dashboard-stat-card">
-                  <div className="dashboard-stat-icon transcriptions">
-                    <AudioLines size={21} />
+                  <div className="dashboard-stat-icon orange">
+                    <Captions size={28} strokeWidth={2.1} />
                   </div>
 
                   <div className="dashboard-stat-info">
-                    <span>Transcriptions réalisées</span>
-                    <strong>{nombreTranscriptions}</strong>
-
-                    <small>
-                      <BrainCircuit size={13} />
-                      Traitement intelligent
-                    </small>
+                    <strong>{nombreTranscriptions.toLocaleString("fr-FR")}</strong>
+                    <span>Transcriptions</span>
                   </div>
                 </div>
+
+                {(peutGererUtilisateurs ||
+                  roleUtilisateur === "archiviste") && (
+                  <div className="dashboard-stat-card">
+                    <div className="dashboard-stat-icon attente">
+                      <Hourglass size={28} strokeWidth={2.2} />
+                    </div>
+
+                    <div className="dashboard-stat-info">
+                      <strong>
+                        {nombreEnAttente.toLocaleString("fr-FR")}
+                      </strong>
+                      <span>En attente</span>
+                    </div>
+                  </div>
+                )}
               </section>
 
-              {/* PATRIMOINE */}
+              {/* DERNIERES EMISSIONS */}
 
-              <section className="dashboard-section">
-                <div className="dashboard-section-heading">
-                  <div className="dashboard-section-icon">
-                    <BrainCircuit size={19} />
-                  </div>
+              <section className="dashboard-panel">
+                <div className="dashboard-panel-head">
+                  <h3>Dernières émissions</h3>
 
-                  <div>
-                    <h3>Patrimoine audiovisuel</h3>
-
-                    <p>
-                      Une mémoire numérique organisée et
-                      accessible.
-                    </p>
-                  </div>
+                  <button
+                    type="button"
+                    className="dashboard-link"
+                    onClick={() => allerA("emissions")}
+                  >
+                    Voir toutes
+                    <ArrowRight size={18} />
+                  </button>
                 </div>
+
+                {chargementStats ? (
+                  <p className="dashboard-empty">Chargement...</p>
+                ) : emissionsRecentes.length === 0 ? (
+                  <p className="dashboard-empty">
+                    Aucune émission archivée pour le moment.
+                  </p>
+                ) : (
+                  <ul className="dashboard-list">
+                    {emissionsRecentes.map((emission) => {
+                      const statut = statutEmission(emission)
+                      const miniature = mediaUrl(emission.url_miniature)
+
+                      return (
+                        <li key={emission.id} className="dashboard-row">
+                          <button
+                            type="button"
+                            className="dashboard-row-main"
+                            onClick={() =>
+                              ouvrirEmissionDepuisTableau(emission.id)
+                            }
+                          >
+                            <div className="dashboard-thumb">
+                              {miniature ? (
+                                <img src={miniature} alt="" loading="lazy" />
+                              ) : (
+                                <Video size={20} strokeWidth={2.2} />
+                              )}
+                              <span className="dashboard-thumb-play">
+                                <Play size={14} />
+                              </span>
+                            </div>
+
+                            <div className="dashboard-row-info">
+                              <strong>{emission.titre}</strong>
+
+                              <div className="dashboard-row-meta">
+                                <span>
+                                  <Calendar size={15} strokeWidth={2.2} />
+                                  {formaterDate(
+                                    emission.date_diffusion ||
+                                      emission.date_creation
+                                  )}
+                                </span>
+
+                                <span className={`statut-badge ${statut.classe}`}>
+                                  {statut.icone}
+                                  {statut.label}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="dashboard-play"
+                            onClick={() =>
+                              ouvrirEmissionDepuisTableau(emission.id)
+                            }
+                            aria-label={`Ouvrir ${emission.titre}`}
+                            title="Ouvrir l'émission"
+                          >
+                            <Play size={18} />
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </section>
-
-              {/* FOOTER */}
-
-              <footer className="dashboard-footer">
-                <div className="dashboard-footer-logo">
-                  <Archive size={16} />
-                </div>
-
-                <span>
-                  ARCHIVE ÉMISSION <i>·</i> ORTM ANOSY
-                </span>
-
-                <span className="dashboard-footer-ai">
-                  <BrainCircuit size={14} />
-                  Intelligence artificielle
-                </span>
-              </footer>
             </div>
           )}
 
@@ -604,10 +975,12 @@ function App() {
 
           {activePage === "emissions" && (
             <EmissionsPage
-                isSuperuser={isSuperuser}
-                roleUtilisateur={roleUtilisateur}
-                resultatAouvrir={passageAouvrir}
-                onResultatTraite={() => setPassageAouvrir(null)}
+              isSuperuser={isSuperuser}
+              roleUtilisateur={roleUtilisateur}
+              resultatAouvrir={passageAouvrir}
+              onResultatTraite={() => setPassageAouvrir(null)}
+              emissionAouvrirId={emissionAouvrirId}
+              onEmissionOuverte={() => setEmissionAouvrirId(null)}
             />
           )}
 
@@ -615,6 +988,8 @@ function App() {
 
           {activePage === "recherche" && (
             <RecherchePage
+              key={rechercheCle}
+              requeteInitiale={requeteRecherche}
               onResultatClick={(resultat) => {
                 setPassageAouvrir(resultat)
                 setActivePage("emissions")
@@ -625,9 +1000,7 @@ function App() {
           {/* GESTION UTILISATEURS : ADMIN UNIQUEMENT */}
 
           {activePage === "utilisateurs" &&
-            peutGererUtilisateurs && (
-              <GestionUtilisateursPage />
-            )}
+            peutGererUtilisateurs && <GestionUtilisateursPage />}
 
           {/* ASSISTANT IA */}
 
@@ -643,240 +1016,120 @@ function App() {
 
   return (
     <div className="login-page">
-      {/* PANNEAU PRESENTATION */}
+      <div className="login-card">
+        {/* DECOR */}
 
-      <div className="login-brand-panel">
-        <div className="login-brand">
-          <div className="login-brand-logo">
-            <Archive size={27} />
-          </div>
+        <span className="login-circle login-circle-grand" />
+        <span className="login-circle login-circle-petit" />
+        <span className="login-circle login-circle-vert" />
+        <span className="login-circle login-circle-bord" />
 
-          <div>
-            <h1>ARCHIVE ÉMISSION</h1>
-            <span>ORTM · ANOSY</span>
-          </div>
+        {/* PANNEAU PRESENTATION */}
+
+        <div className="login-brand-panel">
+          <span className="login-kicker">ORTM · ANOSY</span>
+          <h1>BIENVENUE</h1>
+          <h2>ARCHIVE ÉMISSION</h2>
+          <p>
+            La mémoire audiovisuelle de Madagascar.
+            <br />
+            ORTM · Anosy.
+          </p>
         </div>
 
-        <div className="login-brand-content">
-          <span className="login-eyebrow">
-            PATRIMOINE AUDIOVISUEL
-          </span>
+        {/* PANNEAU CONNEXION */}
 
-          <h2>
-            La mémoire audiovisuelle
-            <br />
-            de Madagascar.
-          </h2>
+        <div className="login-form-panel">
+          <img
+            className="login-logo"
+            src={logoOrtm}
+            alt="ORTM"
+          />
 
-          <p>
-            Une nouvelle manière de préserver, comprendre et
-            retrouver les émissions qui racontent notre histoire.
+          <h2>Se connecter</h2>
+          <p className="login-subtitle">
+            Accédez aux archives avec votre compte.
           </p>
 
-          <div className="login-features">
-            {/* ARCHIVER */}
-
-            <div className="login-feature">
-              <div className="login-feature-icon">
-                <Archive size={19} />
-              </div>
-
-              <div>
-                <strong>Archiver</strong>
-                <span>Conserver le patrimoine vidéo</span>
-              </div>
-            </div>
-
-            {/* TRANSCRIRE */}
-
-            <div className="login-feature">
-              <div className="login-feature-icon">
-                <AudioLines size={19} />
-              </div>
-
-              <div>
-                <strong>Transcrire</strong>
-                <span>Transformer la parole en texte</span>
-              </div>
-            </div>
-
-            {/* ANALYSER */}
-
-            <div className="login-feature">
-              <div className="login-feature-icon">
-                <BrainCircuit size={19} />
-              </div>
-
-              <div>
-                <strong>Analyser</strong>
-                <span>Comprendre grâce à l'IA</span>
-              </div>
-            </div>
-
-            {/* RETROUVER */}
-
-            <div className="login-feature">
-              <div className="login-feature-icon">
-                <Search size={19} />
-              </div>
-
-              <div>
-                <strong>Retrouver</strong>
-                <span>Rechercher chaque passage</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* FOOTER PRESENTATION */}
-
-        <div className="login-brand-footer">
-          <ShieldCheck size={15} />
-          <span>ARCHIVES AUDIOVISUELLES · ORTM</span>
-        </div>
-      </div>
-
-      {/* PANNEAU CONNEXION */}
-
-      <div className="login-form-panel">
-        <div className="login-form-container">
-          {/* TITRE */}
-
-          <div className="login-form-heading">
-            <div className="login-form-small-logo">
-              <Archive size={20} />
-            </div>
-
-            <span className="login-form-label">
-              ESPACE DE CONNEXION
-            </span>
-
-            <h2>Bienvenue</h2>
-
-            <p>
-              Connectez-vous pour accéder aux archives
-              audiovisuelles.
-            </p>
-          </div>
-
-          {/* FORMULAIRE */}
-
           <form onSubmit={handleLogin} className="login-form">
-            {/* NOM UTILISATEUR */}
+            <div className="login-input-wrapper">
+              <UserRound size={18} />
 
-            <div className="login-input-group">
-              <label htmlFor="login-username">
-                Nom d'utilisateur
-              </label>
-
-              <div className="login-input-wrapper">
-                <UserRound size={17} />
-
-                <input
-                  id="login-username"
-                  type="text"
-                  placeholder="Votre nom d'utilisateur"
-                  value={loginUsername}
-                  onChange={(e) =>
-                    setLoginUsername(e.target.value)
-                  }
-                  required
-                  autoComplete="username"
-                />
-              </div>
+              <input
+                id="login-username"
+                type="text"
+                placeholder="Nom d'utilisateur"
+                aria-label="Nom d'utilisateur"
+                value={loginUsername}
+                onChange={(e) => setLoginUsername(e.target.value)}
+                required
+                autoComplete="username"
+              />
             </div>
 
-            {/* MOT DE PASSE */}
+            <div className="login-input-wrapper">
+              <LockKeyhole size={18} />
 
-            <div className="login-input-group">
-              <label htmlFor="login-password">
-                Mot de passe
-              </label>
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Mot de passe"
+                aria-label="Mot de passe"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+              />
 
-              <div className="login-input-wrapper">
-                <LockKeyhole size={17} />
-
-                <input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Votre mot de passe"
-                  value={loginPassword}
-                  onChange={(e) =>
-                    setLoginPassword(e.target.value)
-                  }
-                  required
-                  autoComplete="current-password"
-                />
-
-                {/* AFFICHER / MASQUER */}
-
-                <button
-                  type="button"
-                  className="login-password-toggle"
-                  onClick={() =>
-                    setShowPassword(!showPassword)
-                  }
-                  title={
-                    showPassword
-                      ? "Masquer le mot de passe"
-                      : "Afficher le mot de passe"
-                  }
-                >
-                  {showPassword ? (
-                    <EyeOff size={17} />
-                  ) : (
-                    <Eye size={17} />
-                  )}
-                </button>
-              </div>
+              <button
+                type="button"
+                className="login-password-toggle"
+                onClick={() => setShowPassword(!showPassword)}
+                title={
+                  showPassword
+                    ? "Masquer le mot de passe"
+                    : "Afficher le mot de passe"
+                }
+              >
+                {showPassword ? (
+                  <EyeOff size={17} />
+                ) : (
+                  <Eye size={17} />
+                )}
+                <span>{showPassword ? "MASQUER" : "AFFICHER"}</span>
+              </button>
             </div>
-
-            {/* ERREUR */}
 
             {loginError && (
-              <div className="login-error">
+              <div className="login-error" role="alert">
                 {loginError}
               </div>
             )}
 
-            {/* MESSAGE SUCCESS */}
-
-            {success && (
-              <div className="login-success">
-                {success}
-              </div>
-            )}
-
-            {/* BOUTON CONNEXION */}
+            {success && <div className="login-success">{success}</div>}
 
             <button
               type="submit"
               className="login-submit"
               disabled={loginLoading}
             >
-              <span>
-                {loginLoading
-                  ? "Connexion en cours..."
-                  : "Se connecter"}
-              </span>
-
-              {!loginLoading && <ArrowRight size={18} />}
+              {loginLoading ? (
+                <>
+                  <LoaderCircle size={18} className="spin" />
+                  <span>Connexion en cours...</span>
+                </>
+              ) : (
+                <>
+                  <span>Se connecter</span>
+                  <ArrowRight size={18} />
+                </>
+              )}
             </button>
           </form>
 
-          {/* SECURITE */}
-
-          <div className="login-security">
-            <ShieldCheck size={16} />
-            <span>Connexion sécurisée</span>
-          </div>
-
-          {/* FOOTER */}
-
-          <div className="login-form-footer">
-            <span>ORTM · ANOSY</span>
-            <span>ARCHIVE ÉMISSION</span>
-          </div>
+          <p className="login-footer">
+            ORTM · ANOSY <i>·</i> ARCHIVE ÉMISSION
+          </p>
         </div>
       </div>
     </div>

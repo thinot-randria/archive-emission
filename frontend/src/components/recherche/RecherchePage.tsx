@@ -56,6 +56,7 @@ export interface ResultatRechercheTranscription {
 
 interface RecherchePageProps {
   onResultatClick: (resultat: ResultatRechercheTranscription) => void
+  requeteInitiale?: string
 }
 
 const API_URL = "http://localhost:8000/api/transcriptions/recherche/"
@@ -100,8 +101,9 @@ function extraireErreur(data: any) {
 
 function RecherchePage({
   onResultatClick,
+  requeteInitiale = "",
 }: RecherchePageProps) {
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(requeteInitiale)
   const [resultats, setResultats] = useState<ResultatRechercheTranscription[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [erreur, setErreur] = useState("")

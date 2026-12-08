@@ -69,6 +69,24 @@ class Emission(models.Model):
         verbose_name="Chemin relatif de la miniature"
     )
 
+    class Categorie(models.TextChoices):
+        JOURNAL = "journal", "Journal"
+        MAGAZINE = "magazine", "Magazine"
+        DEBAT = "debat", "Débat"
+        DOCUMENTAIRE = "documentaire", "Documentaire"
+        CULTURE = "culture", "Culture"
+        SPORT = "sport", "Sport"
+        JEUNESSE = "jeunesse", "Jeunesse"
+        DIVERTISSEMENT = "divertissement", "Divertissement"
+        AUTRE = "autre", "Autre"
+
+    categorie = models.CharField(
+        max_length=30,
+        choices=Categorie.choices,
+        default=Categorie.AUTRE,
+        verbose_name="Catégorie"
+    )
+
     statut = models.CharField(
         max_length=20,
         choices=Statut.choices,
@@ -110,6 +128,59 @@ class Emission(models.Model):
         ordering = ["-date_creation"]
         verbose_name = "Émission"
         verbose_name_plural = "Émissions"
+
+    def __str__(self):
+        return self.titre
+
+
+class Notification(models.Model):
+    """
+    Alerte destinée à un administrateur.
+    Créée lorsqu'un archiviste importe une émission.
+    """
+
+    class TypeNotification(models.TextChoices):
+        NOUVELLE_EMISSION = "nouvelle_emission", "Nouvelle émission"
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    destinataire = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+
+    type_notification = models.CharField(
+        max_length=40,
+        choices=TypeNotification.choices,
+        default=TypeNotification.NOUVELLE_EMISSION,
+    )
+
+    titre = models.CharField(max_length=180)
+
+    message = models.TextField()
+
+    emission = models.ForeignKey(
+        Emission,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+    )
+
+    lue = models.BooleanField(default=False)
+
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "notifications"
+        ordering = ["-date_creation"]
+        verbose_name = "Notification"
+        verbose_name_plural = "Notifications"
 
     def __str__(self):
         return self.titre

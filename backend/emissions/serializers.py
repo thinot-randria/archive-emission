@@ -26,6 +26,7 @@ class EmissionSerializer(serializers.ModelSerializer):
             "nom_fichier",
             "chemin_video",
             "chemin_miniature",
+            "categorie",
             "url_miniature",
             "url_video",
             "statut",
@@ -118,6 +119,12 @@ class EmissionImportSerializer(serializers.Serializer):
     source = serializers.CharField(
         required=False,
         allow_blank=True,
+    )
+
+    categorie = serializers.ChoiceField(
+        choices=Emission.Categorie.choices,
+        required=False,
+        default=Emission.Categorie.AUTRE,
     )
 
     date_diffusion = serializers.DateTimeField(

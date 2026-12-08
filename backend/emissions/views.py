@@ -20,6 +20,10 @@ from authentication.permissions import (
 )
 
 from .models import Emission
+from .notification_views import (
+    clore_notifications_emission,
+    notifier_nouvelle_emission,
+)
 from .serializers import EmissionSerializer, EmissionImportSerializer
 from .services import (
     importer_fichier_video,
@@ -291,6 +295,7 @@ class EmissionViewSet(viewsets.ModelViewSet):
         "titre",
         "description",
         "source",
+        "categorie",
     ]
 
     ordering_fields = [
@@ -420,6 +425,10 @@ class EmissionViewSet(viewsets.ModelViewSet):
                     titre=donnees["titre"],
                     description=donnees.get("description"),
                     source=donnees.get("source", ""),
+                    categorie=donnees.get(
+                        "categorie",
+                        Emission.Categorie.AUTRE,
+                    ),
                     date_diffusion=donnees.get(
                         "date_diffusion"
                     ),
@@ -460,6 +469,13 @@ class EmissionViewSet(viewsets.ModelViewSet):
             "Émission importée en attente de validation : %s",
             emission.id,
         )
+
+        try:
+            notifier_nouvelle_emission(emission, request.user)
+        except Exception:
+            logger.exception(
+                "Impossible de créer la notification d'importation."
+            )
 
         return Response(
             EmissionSerializer(
@@ -536,6 +552,8 @@ class EmissionViewSet(viewsets.ModelViewSet):
                     "date_modification",
                 ]
             )
+
+        clore_notifications_emission(emission)
 
         logger.info(
             "Émission %s validée par l'administrateur %s.",

@@ -41,6 +41,7 @@ interface Emission {
   titre: string
   description: string | null
   source: string
+  categorie?: string
   date_diffusion: string | null
   duree_secondes: number | null
   nom_fichier: string
@@ -92,6 +93,8 @@ interface EmissionsPageProps {
   roleUtilisateur: RoleUtilisateur
   resultatAouvrir?: ResultatRechercheTranscription | null
   onResultatTraite?: () => void
+  emissionAouvrirId?: string | null
+  onEmissionOuverte?: () => void
 }
 
 const API_URL = "http://localhost:8000/api/"
@@ -202,6 +205,8 @@ function EmissionsPage({
   roleUtilisateur,
   resultatAouvrir,
   onResultatTraite,
+  emissionAouvrirId,
+  onEmissionOuverte,
 }: EmissionsPageProps) {
   // ============================================================
   // PERMISSIONS
@@ -364,6 +369,19 @@ function EmissionsPage({
 
     onResultatTraite?.()
   }, [resultatAouvrir?.segment_id])
+
+  useEffect(() => {
+    if (!emissionAouvrirId || emissions.length === 0) return
+
+    const trouvee = emissions.find(
+      (emission) => emission.id === emissionAouvrirId
+    )
+
+    if (!trouvee) return
+
+    ouvrirDetails(trouvee)
+    onEmissionOuverte?.()
+  }, [emissionAouvrirId, emissions])
 
   const fermerDetails = () => {
     if (isDeleting || isValidating || isSavingEdit) return
@@ -1120,14 +1138,25 @@ function EmissionsPage({
 
       {/* FORMULAIRE IMPORTATION */}
       {peutImporter && showImportForm && (
-        <section className="emissions-import-panel">
+        <div
+          className="emission-import-backdrop"
+          onClick={fermerFormulaire}
+          role="presentation"
+        >
+        <section
+          className="emissions-import-panel emissions-import-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="import-emission-titre"
+          onClick={(event) => event.stopPropagation()}
+        >
           <div className="emissions-import-heading">
             <div className="emissions-import-heading-icon">
               <Upload size={22} />
             </div>
 
             <div>
-              <h3>Importer une nouvelle émission</h3>
+              <h3 id="import-emission-titre">Importer une nouvelle émission</h3>
               <p>
                 Ajoutez une vidéo à la bibliothèque audiovisuelle de l'ORTM.
               </p>
@@ -1286,6 +1315,7 @@ function EmissionsPage({
             )}
           </form>
         </section>
+        </div>
       )}
 
       {/* BIBLIOTHEQUE */}
@@ -1410,10 +1440,6 @@ function EmissionsPage({
                   </div>
 
                   <div className="emission-card-content">
-                    <span className="emission-card-category">
-                      ARCHIVE AUDIOVISUELLE
-                    </span>
-
                     <h4>{emission.titre}</h4>
 
                     <p className="emission-description">

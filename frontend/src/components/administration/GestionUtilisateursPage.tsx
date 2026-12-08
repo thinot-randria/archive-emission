@@ -417,7 +417,7 @@ export default function GestionUtilisateursPage() {
             <span className="text-sm text-slate-500">
               Archivistes
             </span>
-            <ShieldCheck size={19} className="text-blue-500" />
+            <ShieldCheck size={19} className="text-emerald-700" />
           </div>
 
           <strong className="mt-3 block text-3xl font-semibold text-slate-900">
@@ -569,7 +569,7 @@ export default function GestionUtilisateursPage() {
                           user.role === "administrateur"
                             ? "bg-violet-100 text-violet-700"
                             : user.role === "archiviste"
-                              ? "bg-blue-100 text-blue-700"
+                              ? "bg-emerald-100 text-emerald-800"
                               : "bg-slate-100 text-slate-600"
                         }`}
                       >
@@ -623,7 +623,7 @@ export default function GestionUtilisateursPage() {
                         <button
                           onClick={() => ouvrirModification(user)}
                           title="Modifier le compte"
-                          className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-600"
+                          className="rounded-lg p-2 text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-800"
                         >
                           <Pencil size={16} />
                         </button>
